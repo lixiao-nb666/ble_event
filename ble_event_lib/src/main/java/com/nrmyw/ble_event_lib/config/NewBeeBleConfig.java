@@ -156,17 +156,48 @@ public class NewBeeBleConfig {
     }
 
     private boolean chechBleDeviceUsetManufacturerSpecificData(BleDeviceBean bleDevice,ScanRecord record){
-        if(!TextUtils.isEmpty(bleDevice.getManufacturerSpecificData())&&bleDevice.getManufacturerSpecificId()>0){
-            byte[] manufacturerBytes= record.getManufacturerSpecificData(bleDevice.getManufacturerSpecificId());
-            if(null!=manufacturerBytes&&manufacturerBytes.length>0){
-                String manufacturerString= BleByteUtil.parseByte2HexStr(manufacturerBytes);
-                if(!TextUtils.isEmpty(manufacturerString)&&manufacturerString.equals(bleDevice.getManufacturerSpecificData())){
-                    bleDevice.setPairFuntionType(BlePairFuntionType.MANUFACTURER);
-                    return true;
-                }
+        if(TextUtils.isEmpty(bleDevice.getManufacturerSpecificData())){
+            //如果厂家属性位置配置为空,直接返回false
+            return false;
+        }
+        if(bleDevice.getManufacturerSpecificId()<=0){
+            //如果ID值配置为0，直接返回false
+            return false;
+        }
+
+        byte[] manufacturerBytes= record.getManufacturerSpecificData(bleDevice.getManufacturerSpecificId());
+        if(null==manufacturerBytes){
+            //为空，直接返回false
+            return false;
+        }
+        if(manufacturerBytes.length==0){
+            //为空，直接返回false
+            return false;
+        }
+        String manufacturerString= BleByteUtil.parseByte2HexStr(manufacturerBytes);
+        if(TextUtils.isEmpty(manufacturerString)){
+            //为空，直接返回false
+            return false;
+        }
+        if(!manufacturerString.equals(bleDevice.getManufacturerSpecificData())){
+            //匹配值不一样，直接返回false
+            return false;
+        }
+        if(bleDevice.getManufacturerSpecificId()==0x0643){
+            //第一批出厂的机器有问题，以后都不会有
+            if(bleDevice.getDeviceTitle().equals("H5000")&&record.getDeviceName().contains("T850")){
+                //当配置为H5000的时候，名字里面有T850，也不让他们配对
+                return false;
+            }
+            if(bleDevice.getDeviceTitle().equals("T850")&&record.getDeviceName().contains("H5000")){
+                //当配置为H5000的时候，名字里面有T850，也不让他们配对
+                return false;
             }
         }
-        return false;
+        bleDevice.setPairFuntionType(BlePairFuntionType.MANUFACTURER);
+        return true;
+
+
     }
 
     public BleDeviceBean checkBleScanRecord(ScanRecord record){
